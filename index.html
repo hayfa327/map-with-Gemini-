@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Frontend Developer's Journey Map - Final Layout</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        /* --- General Layout and Structure --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            background-color: #f0f4f8;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        #visualization-container {
+            flex-grow: 1;
+            height: 90vh; 
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        #info-panel {
+            width: 380px;
+            padding: 25px;
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.15);
+            align-self: flex-start;
+        }
+
+        /* --- Info Panel Styling --- */
+        #phase-label {
+            color: #1a1a1a;
+            margin-top: 0;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 5px;
+        }
+        
+        #context-text {
+            margin-top: 15px;
+            padding: 10px;
+            border-left: 4px solid #4E9F3D;
+            background-color: #e0f2d9;
+            font-size: 0.9em;
+        }
+        #context-text h3 {
+             margin: 5px 0;
+        }
+
+        /* --- D3 Elements Styling --- */
+        .phase-area {
+            fill-opacity: 0.2;
+            stroke-width: 2px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .phase-area.active {
+            fill-opacity: 0.4;
+            stroke-width: 5px !important;
+        }
+        
+        /* Time Axis Styling */
+        .time-label {
+            font-weight: bold;
+            font-size: 1.1em;
+            fill: #333;
+            text-anchor: middle;
+            pointer-events: none;
+        }
+
+        .driver-path {
+            stroke-width: 4px;
+            fill: none;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .driver-path:hover, .driver-path.active {
+            stroke-width: 8px;
+            opacity: 1 !important;
+        }
+
+        .tool-node {
+            stroke: #fff;
+            stroke-width: 2px;
+            transition: all 0.1s;
+            cursor: pointer;
+        }
+        .tool-node:hover, .tool-node.active {
+            r: 15px !important;
+            stroke: black;
+            stroke-width: 3px;
+        }
+        
+        .developer-icon {
+            /* FIX 2: Reduced size and changed color scheme */
+            fill: #1a1a1a; 
+            stroke: #FFD700;
+            stroke-width: 3px;
+            transition: all 1s cubic-bezier(0.25, 0.46, 0.45, 0.94); 
+            z-index: 10;
+        }
+        .tool-label, .driver-label {
+            /* FIX 3: Increased font size for readability */
+            font-size: 12px; 
+            pointer-events: none;
+            text-shadow: 1px 1px 1px #ffffff, -1px -1px 1px #ffffff;
+            font-weight: 500;
+        }
+        .phase-label {
+            font-weight: 700;
+            font-size: 1.2em;
+            fill: #333;
+            pointer-events: none;
+        }
+
+        /* Legend Styling (Top Right Corner) */
+        #legend {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #ffffffd0;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            font-size: 0.9em;
+            z-index: 20;
+        }
+        #legend h4 {
+            margin-top: 0;
+            margin-bottom: 5px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 3px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            margin-right: 8px;
+            border: 1px solid #333;
+        }
+    </style>
+</head>
+<body>
+    <div id="visualization-container">
+        <div id="legend">
+            <h4>Map Key</h4>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #4E9F3D; border-color: #4E9F3D;"></div>
+                Tools & Technologies (Phase Color)
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background-color: #FFD700; border-color: #FFD700;"></div>
+                External Demand Drivers (Yellow/Gold)
+            </div>
+            <div class="legend-item" style="margin-top: 10px; font-style: italic; border-top: 1px dashed #ccc; padding-top: 5px;">
+                <span style="font-weight: bold;">Timeline:</span> Left (Past) to Right (Today)
+            </div>
+        </div>
+        </div>
+    <div id="info-panel">
+        <h2 id="phase-label">The Frontend Developer's Journey</h2>
+        <p id="phase-years" style="font-style: italic;"></p>
+        <hr>
+        <div id="role-text">
+            **Instructions:** Click on a "Continent" (Phase) to see the main role, or click a Tool/Driver for specific details.
+        </div>
+        <div id="context-text">
+            <h3 style="margin: 5px 0;">Developer Role Summary:</h3>
+            The map illustrates the evolution of the Frontend Developer's role driven by market and legal demands over time.
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Data Structure ---
+        const mapData = {
+            phases: [
+                { id: 'p1', label: 'Presentation Focus', years: '2000–2010', goal: 'Displaying content accurately and consistently.', role: 'A visual implementer ensuring cross-browser compatibility.', context: 'The frontend was subordinate to the backend, focused mainly on appearance rather than performance.', color: '#1B4D8A' },
+                { id: 'p2', label: 'The SPA Era', years: '2010–2018', goal: 'Speed, interactivity, and migrating business logic to the browser.', role: 'Developer of dynamic user experiences.', context: 'Companies competed through user experience and performance.', color: '#4E9F3D' },
+                { id: 'p3', label: 'Accountability Hub', years: '2019 – Today', goal: 'Managing risk, cost, and sustainability.', role: 'An architect of information and interfaces, responsible for legal compliance, and a contributor to operational cost reduction.', context: 'The role is central to business success and sustainability, connecting technology, law, and society.', color: '#BB2124' }
+            ],
+            nodes: [
+                // Tools (Phase Color)
+                { id: 't1_1', phaseId: 'p1', label: 'HTML', detail: 'The foundation for content structure and semantics.', type: 'Tool' },
+                { id: 't1_2', phaseId: 'p1', label: 'CSS', detail: 'Responsible for all visual styling and layout.', type: 'Tool' },
+                { id: 't1_3', phaseId: 'p1', label: 'jQuery', detail: 'Simplified DOM manipulation and AJAX calls.', type: 'Tool' },
+                
+                { id: 't2_1', phaseId: 'p2', label: 'React', detail: 'Popularized component-based UI development.', type: 'Tool' },
+                { id: 't2_2', phaseId: 'p2', label: 'Angular', detail: 'A full framework for large-scale application development.', type: 'Tool' },
+                { id: 't2_3', phaseId: 'p2', label: 'Vue.js', detail: 'Lightweight and progressive framework focused on ease-of-use.', type: 'Tool' },
+                
+                { id: 't3_1', phaseId: 'p3', label: 'Next.js', detail: 'Enables Server-Side Rendering (SSR) for performance and SEO.', type: 'Tool' },
+                { id: 't3_2', phaseId: 'p3', label: 'Svelte', detail: 'A compiler that shifts work from the browser to the build step.', type: 'Tool' },
+                { id: 't3_3', phaseId: 'p3', label: 'Edge Computing', detail: 'Moving functionality closer to the user to reduce latency and improve speed.', type: 'Tool' },
+                { id: 't3_4', phaseId: 'p3', label: 'Serverless', detail: 'Reduces OpEx by minimizing server management overhead.', type: 'Tool' },
+
+                // Demand Drivers (Yellow/Gold Color: #FFD700)
+                { id: 'd1_1', phaseId: 'p1', label: 'Initial Web Demand', detail: 'The drive for companies to establish a web presence.', type: 'Driver' },
+                { id: 'd2_1', phaseId: 'p2', label: 'Mobile & E-commerce', detail: 'Explosion of smartphones and online shopping demanding high interactivity.', type: 'Driver' },
+                { id: 'd3_1', phaseId: 'p3', label: 'GDPR/WCAG (Legal)', detail: 'Legal pressure for transparency, accessibility, and data privacy.', type: 'Driver' },
+                { id: 'd3_2', phaseId: 'p3', label: 'OpEx Pressure (Cost)', detail: 'Financial need to reduce operational hosting costs.', type: 'Driver' },
+                { id: 'd3_3', phaseId: 'p3', label: 'Sustainable Web (Social)', detail: 'Social awareness driving the need for efficient, low-energy interfaces.', type: 'Driver' }
+            ],
+            links: [
+                { source: 'p1', target: 'p2', label: 'Technology Shift: Interactivity', color: '#333', type: 'Phase Progression' },
+                { source: 'p2', target: 'p3', label: 'Business Shift: Accountability', color: '#333', type: 'Phase Progression' }
+            ]
+        };
+
+        // --- 2. D3 Setup and Drawing ---
+        const container = document.getElementById('visualization-container');
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        const svg = d3.select("#visualization-container")
+            .append("svg")
+            .attr("width", width)
+            .attr("height", height);
+
+        // Define positions for the phase circles (Continents)
+        const phasePositions = {
+            'p1': { cx: width * 0.25, cy: height / 2, r: 120 },
+            'p2': { cx: width * 0.5, cy: height / 2, r: 150 },
+            'p3': { cx: width * 0.75, cy: height / 2, r: 180 }
+        };
+        
+        const phaseData = mapData.phases.map(p => ({
+            ...p,
+            ...phasePositions[p.id],
+            nodes: mapData.nodes.filter(n => n.phaseId === p.id)
+        }));
+
+        // --- INTERACTION HANDLERS ---
+        function updateInfoPanel(type, data) {
+            let roleText, contextText, color;
+            const isDriver = data.type === 'Driver';
+
+            if (type === 'phase') {
+                color = data.color;
+                roleText = `
+                    <p style="color: ${color}; font-weight: bold;">[${data.years}]</p>
+                    <p><strong>Goal:</strong> ${data.goal}</p>
+                    <p><strong>Role:</strong> <span style="color:${color}; font-weight: bold;">${data.role}</span></p>
+                `;
+                contextText = `
+                    <h3 style="color: ${color};">Business Context:</h3>
+                    ${data.context}
+                `;
+                d3.select('#phase-years').text(`The ${data.label}`);
+                d3.select('#phase-label').text('Frontend Role Overview');
+
+            } else if (type === 'node') {
+                const phase = mapData.phases.find(p => p.id === data.phaseId);
+                color = isDriver ? '#FFD700' : phase.color;
+                
+                roleText = `
+                    <p style="color: ${color}; font-weight: bold;">[${data.type.toUpperCase()}]</p>
+                    <p><strong>${data.label}</strong></p>
+                    <p style="font-style: italic;">${data.detail}</p>
+                `;
+                contextText = `
+                    <h3 style="color: ${color};">Phase: ${phase.label}</h3>
+                    This ${data.type.toLowerCase()} is key to the goals of the **${phase.label}** era.
+                `;
+                d3.select('#phase-years').text(`Element: ${data.label}`);
+                d3.select('#phase-label').text('Specific Map Element');
+
+            } else if (type === 'link') {
+                color = data.color;
+                const sourcePhase = mapData.phases.find(p => p.id === data.source);
+                const targetPhase = mapData.phases.find(p => p.id === data.target);
+                
+                roleText = `
+                    <p style="color: ${color}; font-weight: bold;">[${data.type.toUpperCase()}]</p>
+                    <p><strong>${data.label}</strong></p>
+                `;
+                contextText = `
+                    <h3 style="color: ${color};">Evolutionary Force:</h3>
+                    This connection illustrates the shift from the **${sourcePhase.label}** into the **${targetPhase.label}**.
+                `;
+                d3.select('#phase-years').text(`Evolution: ${data.label}`);
+                d3.select('#phase-label').text('Evolutionary Force');
+            }
+
+            // Update Info Panel Styling
+            d3.select('#role-text').html(roleText);
+            d3.select('#context-text').html(contextText).style('border-left-color', color).style('background-color', color + '15');
+        }
+
+        function highlightElement(id) {
+            // Reset all highlights
+            svg.selectAll('.phase-area').classed('active', false);
+            svg.selectAll('.tool-node').classed('active', false).attr('opacity', 0.5);
+            svg.selectAll('.driver-path').classed('active', false).attr('opacity', 0.4);
+            svg.selectAll('.tool-label').attr('opacity', 0.5);
+
+            if (id.startsWith('p')) {
+                svg.select(`#area-${id}`).classed('active', true);
+                svg.selectAll(`.tool-node[data-phase-id="${id}"]`).attr('opacity', 1).classed('active', false);
+                svg.selectAll(`.tool-label[data-phase-id="${id}"]`).attr('opacity', 1);
+            } else if (id.startsWith('d') || id.startsWith('t')) {
+                svg.select(`#node-${id}`).classed('active', true).attr('opacity', 1);
+                svg.select(`#label-${id}`).attr('opacity', 1);
+            }
+        }
+        
+        // --- VISUALIZATION DRAWING ---
+
+        // 1. Draw the Phases (Continents)
+        const phaseGroup = svg.selectAll(".phase-group")
+            .data(phaseData)
+            .enter()
+            .append("g")
+            .attr("class", "phase-group")
+            .attr("transform", d => `translate(${d.cx}, ${d.cy})`)
+            .on("click", (event, d) => {
+                updateInfoPanel('phase', d);
+                highlightElement(d.id);
+                // Move Developer Icon
+                d3.select('#developer-icon')
+                    .transition().duration(1000)
+                    .attr('transform', `translate(${d.cx}, ${d.cy})`);
+            });
+
+        phaseGroup.append("circle")
+            .attr("class", "phase-area")
+            .attr("id", d => `area-${d.id}`)
+            .attr("r", d => d.r)
+            .attr("fill", d => d.color)
+            .attr("stroke", d => d.color);
+
+        phaseGroup.append("text")
+            .attr("class", "phase-label")
+            .attr("text-anchor", "middle")
+            .attr("y", -10) 
+            .text(d => d.label);
+            
+        // 2. Draw the Timeline Axis (outside the circles)
+        svg.selectAll(".time-axis")
+            .data(phaseData)
+            .enter()
+            .append("text")
+            .attr("class", "time-label")
+            .attr("x", d => d.cx)
+            .attr("y", height - 20) // Position near the bottom
+            .text(d => d.years);
+
+
+        // 3. Draw the Developer Icon (Initial Position: P3)
+        svg.append("circle")
+            .attr("id", "developer-icon")
+            .attr("class", "developer-icon")
+            .attr("r", 8) // FIX 2: Reduced size
+            .attr("transform", `translate(${phasePositions['p3'].cx}, ${phasePositions['p3'].cy})`);
+
+
+        // 4. Draw the Links (Phase Progression)
+        mapData.links.forEach(link => {
+            const sourcePos = phasePositions[link.source];
+            const targetPos = phasePositions[link.target];
+
+            const dx = targetPos.cx - sourcePos.cx;
+            const dy = targetPos.cy - sourcePos.cy;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            const sourceR = phasePositions[link.source].r;
+            const targetR = phasePositions[link.target].r;
+
+            const startX = sourcePos.cx + (dx * sourceR / dist);
+            const startY = sourcePos.cy + (dy * sourceR / dist);
+            const endX = targetPos.cx - (dx * targetR / dist);
+            const endY = targetPos.cy - (dy * targetR / dist);
+
+            svg.append("line")
+                .attr("class", "driver-path")
+                .attr("id", `link-${link.source}-${link.target}`)
+                .attr("x1", startX)
+                .attr("y1", startY)
+                .attr("x2", endX)
+                .attr("y2", endY)
+                .attr("stroke", link.color)
+                .attr("opacity", 0.4)
+                .on("click", () => updateInfoPanel('link', link))
+                .append("title").text(link.label);
+        });
+
+
+        // 5. Draw the Tools/Landmarks (Nodes) - Using Force Layout
+        phaseData.forEach(phase => {
+            const simulation = d3.forceSimulation(phase.nodes)
+                .force('link', d3.forceLink().id(d => d.id).distance(20))
+                .force('charge', d3.forceManyBody().strength(-30))
+                .force('center', d3.forceCenter(phase.cx, phase.cy))
+                .force('boundary', forceBoundary(phase.cx, phase.cy, phase.r - 30))
+                .stop();
+
+            // Custom Force to keep nodes inside the phase circle
+            function forceBoundary(cx, cy, r) {
+                return function(alpha) {
+                    phase.nodes.forEach(function(d) {
+                        const dx = d.x - cx;
+                        const dy = d.y - cy;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist > r) {
+                            const ratio = (dist - r) / dist * alpha;
+                            d.x -= dx * ratio;
+                            d.y -= dy * ratio;
+                        }
+                    });
+                };
+            }
+            for (let i = 0; i < 120; ++i) simulation.tick();
+        });
+
+
+        // Draw the Tool/Driver Nodes
+        const nodesGroup = svg.selectAll(".node-group")
+            .data(mapData.nodes)
+            .enter()
+            .append("g")
+            .attr("class", "node-group")
+            .attr("transform", d => `translate(${d.x}, ${d.y})`)
+            .on("click", (event, d) => {
+                updateInfoPanel('node', d);
+                highlightElement(d.id);
+            });
+
+        nodesGroup.append("circle")
+            .attr("class", "tool-node")
+            .attr("id", d => `node-${d.id}`)
+            .attr("data-phase-id", d => d.phaseId)
+            .attr("r", 10)
+            .attr("fill", d => d.type === 'Driver' ? '#FFD700' : mapData.phases.find(p => p.id === d.phaseId).color); 
+
+        nodesGroup.append("text")
+            .attr("class", "tool-label")
+            .attr("id", d => `label-${d.id}`)
+            .attr("data-phase-id", d => d.phaseId)
+            .attr("x", 12)
+            .attr("y", 4)
+            .text(d => d.label);
+
+        // Initialize the view on the current phase (p3)
+        updateInfoPanel('phase', mapData.phases.find(p => p.id === 'p3'));
+        highlightElement('p3');
+    </script>
+</body>
+</html>
